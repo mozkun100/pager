@@ -11,6 +11,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="المنبه">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@700;900&family=Readex+Pro:wght@400;600;700&display=swap">
@@ -48,19 +49,22 @@
       <!-- يظهر بعد تحديث الصفحة: المتصفح يحتاج ضغطة جديدة عشان يسمح بالصوت -->
       <button id="reactivateBtn" class="btn btn-big btn-reactivate hidden" data-i18n="reactivate">🔔 اضغط هنا لإعادة تفعيل التنبيه</button>
 
-      <div id="orderPanel" class="order-panel">
-        <div class="panel-label" data-i18n="orderNo">طلب رقم</div>
-        <div id="orderNumber" class="panel-number"></div>
-        <div class="perf" aria-hidden="true"></div>
-        <div id="orderStatusText" class="panel-status"></div>
-        <div id="orderTimer" class="panel-timer"></div>
+      <!-- التذكرة: الجزء العلوي (الرقم) + الجزء السفلي اللي ينقطع عند الاستلام -->
+      <div id="orderPanel" class="order-panel tt">
+        <div class="tt-top">
+          <div class="panel-label" data-i18n="orderNo">طلب رقم</div>
+          <div id="orderNumber" class="panel-number"></div>
+        </div>
+        <div class="tt-stub">
+          <div id="orderStatusText" class="panel-status"></div>
+          <div id="orderTimer" class="panel-timer"></div>
+          <!-- ألعاب الانتظار: يظهر بس والطلب مو جاهز -->
+          <button id="playBtn" class="btn btn-play hidden" data-i18n="playWhileWaiting">🎮 العب وأنت تنتظر</button>
+          <!-- يظهر بس والتنبيه شغال — يوقف الصوت والاهتزاز في هذا الجوال فقط -->
+          <button id="stopAlarmBtn" class="btn ready-ok hidden" data-i18n="readyOk">تمام، جاي ✅</button>
+        </div>
+        <span class="tt-tear" aria-hidden="true"></span>
       </div>
-
-      <!-- ألعاب الانتظار: يظهر بس والطلب مو جاهز -->
-      <button id="playBtn" class="btn btn-play hidden" data-i18n="playWhileWaiting">🎮 العب وأنت تنتظر</button>
-
-      <!-- يظهر بس والتنبيه شغال — يوقف الصوت والاهتزاز في هذا الجوال فقط -->
-      <button id="stopAlarmBtn" class="btn btn-big btn-stop hidden" data-i18n="stopAlarm">🔕 إيقاف التنبيه</button>
 
       <p id="orderHint" class="keep-open" data-i18n="keepOpen">📱 خلّ الصفحة مفتوحة عشان يوصلك التنبيه</p>
       <button id="changeNumberBtn" class="link-btn" data-i18n="changeNumber">رقم غلط؟ غيّر الرقم</button>
@@ -76,17 +80,6 @@
       <button id="newOrderBtn" class="btn btn-secondary" data-i18n="trackAnother">متابعة طلب آخر</button>
     </section>
   </main>
-
-  <!-- ===== بطاقة "طلبك جاهز" (تطلع فوق كل شي، حتى فوق اللعبة) ===== -->
-  <div id="readyCard" class="ready-modal" hidden>
-    <div class="ready-box" role="alertdialog" aria-labelledby="readyTitle">
-      <div class="ready-emoji">🎉</div>
-      <h2 id="readyTitle" data-i18n="readyTitle">طلبك جاهز!</h2>
-      <div id="readyNum" class="ready-num"></div>
-      <p data-i18n="readyBody">تفضّل استلمه من الكاشير</p>
-      <button id="readyOkBtn" class="btn btn-big ready-ok" data-i18n="readyOk">تمام، جاي ✅</button>
-    </div>
-  </div>
 
   <!-- ===== ألعاب الانتظار (شاشة كاملة فوق الصفحة) ===== -->
   <div id="gamesOverlay" class="games-overlay" hidden>
@@ -114,6 +107,7 @@
   <script src="/i18n.js"></script>
   <script src="/alarm.js"></script>
   <script src="/games.js"></script>
+  <script src="/tear.js"></script>
   <script src="/customer.js"></script>
 </body>
 </html>

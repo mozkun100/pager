@@ -850,5 +850,12 @@ const Games = (() => {
     current.inst?.freeze ? current.inst.freeze() : current.inst?.pause?.(true);
   }
 
-  return { open, close, freeze, isOpen: () => !overlay.hidden };
+  // إخفاء بهدوء (تتلاشى بدل ما تختفي فجأة)
+  function closeSoft() {
+    if (overlay.hidden) return;
+    overlay.classList.add('fading');
+    setTimeout(() => { overlay.classList.remove('fading'); close(); }, 500);
+  }
+
+  return { open, close, closeSoft, freeze, isOpen: () => !overlay.hidden };
 })();

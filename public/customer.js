@@ -168,8 +168,9 @@ function activate() {
   if (!socket.connected) return showEntryError(t('errOffline'));
 
   // لازم يكون هنا مباشرة داخل الضغطة — هذا اللي يسمح بالصوت والإشعارات في المتصفح
-  Alarm.unlock();
   PushClient.ask();
+  Alarm.unlock();
+  goFullscreen();
 
   activateBtn.disabled = true;
   socket.emit('customer:join', { number }, (res) => {
@@ -191,7 +192,21 @@ function showEntryError(msg) {
 }
 
 // إعادة التفعيل بعد تحديث الصفحة
+// ملء الشاشة: يخفي أشرطة المتصفح (أندرويد). الآيفون ما يسمح به لصفحات الويب،
+// بس لو فتح المنبه من الشاشة الرئيسية ينفتح مثل التطبيق بدون أشرطة سفاري.
+function goFullscreen() {
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  const touch = window.matchMedia('(pointer: coarse)').matches; // جوال/تابلت بس، مو الكمبيوتر
+  if (!req || !touch || document.fullscreenElement) return;
+  try {
+    const p = req.call(el, { navigationUI: 'hide' });
+    if (p && p.catch) p.catch(() => {});
+  } catch {}
+}
+
 reactivateBtn.addEventListener('click', () => {
+  goFullscreen();
   Alarm.unlock();
   Alarm.keepScreenOn();
   reactivateBtn.classList.add('hidden');
@@ -205,7 +220,7 @@ function applyOrder(order, serverNow) {
   clockOffset = serverNow - Date.now();
   currentOrder = order;
 
-  // الألعاب: لما ينقفل الطلب نقفلها. ولما يجهز، syncAlarm يوقفها بهدوء ويطلّع بطاقة "طلبك جاهز"
+  // الألعاب: لما ينقفل الطلب نقفلها. ولما يجهز، syncAlarm يوقفها ويخفيها بهدوء
   if (order.status === 'done') Games.close();
   updatePlayBtn();
 
@@ -215,19 +230,43 @@ function applyOrder(order, serverNow) {
     store.del('order');
     store.del('stopped');
     Alarm.releaseScreen();
-    showView('done');
     syncAlarm();
+    // الكاشير سلّم الطلب: التذكرة تنقطع قدّام العميل، وبعدها "شكراً"
+    const onTicket = !views.order.classList.contains('hidden');
+    if (onTicket && !tearing) {
+      tearing = true;
+      Tear.play({ top: orderPanel.querySelector('.tt-top'), stub: orderPanel.querySelector('.tt-stub'), gap: orderPanel.querySelector('.tt-tear') })
+        .catch(() => {})
+        .then(() => { tearing = false; if (currentOrder && currentOrder.status === 'done') showView('done'); });
+    } else if (!tearing) {
+      showView('done');
+    }
     return;
   }
 
+  if (!tearing) Tear.reset(orderPanel); // تذكرة جديدة سليمة
   const isReady = order.status === 'ready';
   orderNumber.textContent = order.number;
-  orderStatusText.textContent = t(isReady ? 'isReady' : 'notReady');
+  orderNumber.classList.toggle('one', order.number < 10); // رقم من خانة وحدة = أكبر
   orderPanel.classList.toggle('is-ready', isReady);
   document.body.classList.toggle('is-ready', isReady); // بعض التصاميم تلوّن الشاشة كاملة
   showView('order');
-  updateTimer();
   syncAlarm();
+  renderStatus();
+}
+let tearing = false;
+
+// نص التذكرة: ينتظر / جاهز والتنبيه شغال / جاهز بعد "تمام، جاي"
+function renderStatus() {
+  if (!currentOrder || currentOrder.status === 'done') return;
+  const isReady = currentOrder.status === 'ready';
+  if (isReady && Alarm.isRinging()) {
+    orderStatusText.textContent = '🎉 ' + t('readyTitle');
+    orderTimer.textContent = t('readyBody');
+  } else {
+    orderStatusText.textContent = t(isReady ? 'isReady' : 'notReady');
+    updateTimer();
+  }
 }
 
 // زر "العب وأنت تنتظر"
@@ -240,6 +279,7 @@ playBtn.addEventListener('click', () => Games.open());
 // "منذ 03:12" / "جاهز منذ 00:45"
 function updateTimer() {
   if (!currentOrder || currentOrder.status === 'done') return;
+  if (currentOrder.status === 'ready' && Alarm.isRinging()) return; // النص "تفضّل استلمه" ظاهر
   const isReady = currentOrder.status === 'ready';
   const since = isReady ? currentOrder.readyAt : currentOrder.createdAt;
   const seconds = Math.max(0, Math.floor((Date.now() + clockOffset - since) / 1000));
@@ -267,9 +307,9 @@ function syncAlarm() {
     store.get('stopped') !== currentOrder.id;
 
   if (shouldRing && !Alarm.isRinging()) {
-    // المرحلة 1 (هادية): اللعبة توقف، وتطلع بطاقة "طلبك جاهز" مع نغمة ناعمة
+    // المرحلة 1 (هادية): اللعبة توقف وتختفي بهدوء، والتذكرة تتحوّل لـ "طلبك جاهز" مع نغمة ناعمة
     Games.freeze();
-    showReadyCard();
+    Games.closeSoft();
     stopAlarmBtn.classList.remove('hidden');
     let on = false;
     titleTimer = setInterval(() => {   // عنوان التبويب يومض (يفيد لو الصفحة في تبويب ثاني)
@@ -278,15 +318,13 @@ function syncAlarm() {
     // المرحلة 2 (لو ما تفاعل خلال 5 ثواني): الرنين الكامل + الوميض
     Alarm.start({ onEscalate: () => document.body.classList.add('alerting') });
   } else if (!shouldRing) {
-    const wasRinging = Alarm.isRinging();
     Alarm.stop();
-    hideReadyCard();
-    if (wasRinging) Games.close(); // العميل رايح يستلم، نقفل اللعبة اللي كانت موقّفة
     document.body.classList.remove('alerting');
     stopAlarmBtn.classList.add('hidden');
     clearInterval(titleTimer);
     document.title = t('appName');
   }
+  renderStatus();
 }
 
 // "إيقاف التنبيه" — في هذا الجوال فقط، والطلب يبقى مفتوح
@@ -296,17 +334,6 @@ function stopAlarm() {
   syncAlarm();
 }
 stopAlarmBtn.addEventListener('click', stopAlarm);
-
-// بطاقة "طلبك جاهز"
-const readyCard = $('readyCard');
-function showReadyCard() {
-  $('readyNum').textContent = currentOrder ? currentOrder.number : '';
-  readyCard.hidden = false;
-}
-function hideReadyCard() {
-  readyCard.hidden = true;
-}
-$('readyOkBtn').addEventListener('click', stopAlarm);               // "تمام، جاي" = يوقف التنبيه
 
 // بعد تحديث الصفحة: أي لمسة على الشاشة تفتح الصوت (المتصفح يحتاج لمسة من العميل)
 document.addEventListener('pointerdown', () => {

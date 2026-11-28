@@ -803,3 +803,13 @@ body.alerting .ready-modal { animation: ready-flash 1s steps(1, end) infinite; }
 
 /* جملة الإشعارات تحت الطلب: خضراء لما تكون الإشعارات شغالة */
 .keep-open.push-on { color: var(--ok); font-weight: 700; }
+
+/* =============================================================
+   التذكرة بجزئين (فوق + الجزء اللي ينقطع) — الشكل التفصيلي في ملف التصميم
+   ============================================================= */
+.order-panel.tt { display: flex; flex-direction: column; position: relative; }
+.tt-tear { position: absolute; left: 0; right: 0; height: 4px; transform: scaleX(0); pointer-events: none; }
+
+/* الألعاب تختفي بهدوء لما يجهز الطلب */
+.games-overlay { transition: opacity .5s ease; }
+.games-overlay.fading { opacity: 0; pointer-events: none; }

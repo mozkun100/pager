@@ -204,29 +204,81 @@ body.customer { background: var(--ink); color: var(--paper); }
 
 .keep-open, .link-btn { color: var(--paper-muted); }
 
-/* لوحة الطلب: تذكرة بحواف مثقّبة على الجانبين */
-.order-panel {
-  background: var(--paper);
-  color: var(--ink);
-  border: 0;
-  border-radius: 8px;
-  padding: 22px 16px 24px;
-  -webkit-mask:
-    radial-gradient(circle 11px at 0 64%, transparent 98%, #000) ,
-    radial-gradient(circle 11px at 100% 64%, transparent 98%, #000);
-  -webkit-mask-composite: source-in;
-  mask:
-    radial-gradient(circle 11px at 0 64%, transparent 98%, #000) ,
-    radial-gradient(circle 11px at 100% 64%, transparent 98%, #000);
-  mask-composite: intersect;
+/* ---------- التذكرة الكاملة (تملا الشاشة) ----------
+   جزئين: فوق (الرقم العملاق) وتحت (الحالة والأزرار)، بينهم خط تثقيب وفتحتين.
+   الجزء السفلي هو اللي ينقطع لما يسلّم الكاشير الطلب (tear.js). */
+.customer .container {
+  min-height: 100vh; min-height: 100dvh;
+  display: flex; flex-direction: column;
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
 }
-.order-panel.is-ready { background: var(--paper); border: 0; }
-.panel-label { font-weight: 700; color: var(--ink-muted); }
-.panel-number { font-weight: 900; font-size: 7rem; line-height: .95; letter-spacing: -.04em; color: var(--ink); }
+.customer #viewOrder:not(.hidden) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.order-panel.tt {
+  flex: 1; min-height: 440px; position: relative;
+  display: flex; flex-direction: column;
+  background: none; border: 0; padding: 0; margin-bottom: 10px;
+}
+.tt-top {
+  flex: 1; min-height: 0;
+  background: var(--paper); color: var(--ink);
+  border-radius: 10px 10px 0 0; border-bottom: 2px dashed var(--perf);
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 18px 12px 6px;
+  /* نص الفتحتين (أسفل يمين ويسار) */
+  -webkit-mask: radial-gradient(circle 11px at 0 100%, #0000 98%, #000), radial-gradient(circle 11px at 100% 100%, #0000 98%, #000);
+  -webkit-mask-composite: source-in;
+          mask: radial-gradient(circle 11px at 0 100%, #0000 98%, #000), radial-gradient(circle 11px at 100% 100%, #0000 98%, #000);
+          mask-composite: intersect;
+}
+.tt-stub {
+  flex: none;
+  background: var(--paper); color: var(--ink);
+  border-radius: 0 0 10px 10px;
+  display: flex; flex-direction: column; gap: 4px; text-align: center;
+  padding: 16px 14px;
+  /* النص الثاني من الفتحتين (أعلى يمين ويسار) */
+  -webkit-mask: radial-gradient(circle 11px at 0 0, #0000 98%, #000), radial-gradient(circle 11px at 100% 0, #0000 98%, #000);
+  -webkit-mask-composite: source-in;
+          mask: radial-gradient(circle 11px at 0 0, #0000 98%, #000), radial-gradient(circle 11px at 100% 0, #0000 98%, #000);
+          mask-composite: intersect;
+}
+.panel-label { font-weight: 700; color: var(--ink-muted); margin-top: 4px; }
+/* الرقم ياخذ المساحة كلها فوق الخط، ويكبر حسب حجم الشاشة */
+.panel-number {
+  font-weight: 900; line-height: .88; letter-spacing: -.05em; color: var(--ink);
+  font-size: clamp(6rem, min(44vw, 30dvh), 15rem);
+  margin: auto 0;
+}
+.panel-number.one { font-size: clamp(7rem, min(60vw, 36dvh), 19rem); } /* رقم من خانة وحدة = أكبر */
+.panel-status { font-family: var(--font-display); font-weight: 900; color: var(--ink); font-size: 1.7rem; line-height: 1.2; }
+.panel-timer { color: var(--ink-muted); font-weight: 600; }
+.tt-stub .btn { margin-top: 8px; }
+.tt-stub .btn-play { background: var(--ink); color: var(--paper); }
+.tt-stub .btn-play:hover:not(:disabled) { background: #000; }
+
+/* الطلب جاهز: التذكرة تنقلب سوداء برقم أصفر */
+.is-ready .tt-top, .is-ready .tt-stub { background: var(--ink); }
+.is-ready .tt-top { border-bottom-color: #4a4320; }
+.is-ready .panel-number { color: var(--signal); }
+.is-ready .panel-label, .is-ready .panel-timer { color: #b8a64d; }
+.is-ready .panel-status { color: var(--paper); }
+.tt-stub .ready-ok { background: var(--signal); color: var(--ink); min-height: 60px; font-size: 1.25rem; }
+.tt-stub .ready-ok:hover:not(:disabled) { background: #ffc800; }
+
+/* حركة القطع: الشق والحافة الممزقة (زيقزاق) */
+.tt-tear { position: absolute; left: 0; right: 0; height: 4px; transform: scaleX(0); z-index: 2; pointer-events: none; }
+.tt-top.torn {
+  border-bottom-color: transparent;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 12px repeat-x, linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 6px) no-repeat;
+          mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 12px repeat-x, linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 6px) no-repeat;
+}
+.tt-stub.torn {
+  -webkit-mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 12px 12px repeat-x, linear-gradient(#000 0 0) 0 6px / 100% 100% no-repeat;
+          mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 12px 12px repeat-x, linear-gradient(#000 0 0) 0 6px / 100% 100% no-repeat;
+}
+/* خط التثقيب في بطاقات الكاشير */
 .perf { display: block; border-top: 2px dashed var(--perf); margin: 14px 4px 10px; }
-.panel-status { font-family: var(--font-display); color: var(--ink); font-size: 1.6rem; }
-.is-ready .panel-status { color: var(--ink); }
-.panel-timer { color: var(--ink-muted); }
 
 /* الأزرار تحت التذكرة */
 .btn-stop { background: var(--hot); color: #fff; }
