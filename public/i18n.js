@@ -88,6 +88,9 @@ const TEXTS = {
     pushOn: '🔔 بيوصلك إشعار حتى لو قفلت الجوال',
     pushOff: '📱 الإشعارات مقفلة، خلّ الصفحة مفتوحة عشان يوصلك التنبيه',
     pushIos: '📲 للآيفون: اضغط زر المشاركة ثم "إضافة إلى الشاشة الرئيسية"، وافتح المنبه من هناك عشان توصلك الإشعارات وجوالك مقفل',
+    swipeToStop: '✂️ اسحب على الخط يمين أو يسار عشان توقف التنبيه',
+    swipeOr: 'أو اضغط هنا',
+    tornNote: '✅ تفضّل استلم طلبك من الكاشير',
     readyTitle: 'طلبك جاهز!', readyBody: 'تفضّل استلمه من الكاشير', readyOk: 'تمام، جاي ✅',
 
     // ألعاب الانتظار
@@ -201,6 +204,9 @@ const TEXTS = {
     pushOn: '🔔 You will get a notification even if your phone is locked',
     pushOff: '📱 Notifications are off. Keep this page open to get the alert',
     pushIos: '📲 On iPhone: tap Share, then "Add to Home Screen", and open the Pager from there to get notifications while your phone is locked',
+    swipeToStop: '✂️ Swipe along the line, left or right, to stop the alert',
+    swipeOr: 'or tap here',
+    tornNote: '✅ Please pick up your order at the counter',
     readyTitle: 'Your order is ready!', readyBody: 'Please pick it up at the counter', readyOk: 'OK, on my way ✅',
 
     playWhileWaiting: '🎮 Play while you wait',

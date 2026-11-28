@@ -1,96 +1,128 @@
 // =============================================================
-//  حركة قطع التذكرة
-//  الشق يمشي على خط التثقيب من جهة للجهة الثانية، الحافة تصير ممزقة،
-//  والجزء السفلي يتأرجح من آخر زاوية ماسكة فيه ويطيح.
-//  تُستخدم عند العميل (تذكرته) وعند الكاشير (بطاقة الطلب لما ينقفل).
+//  قطع التذكرة بالسحب (لإيقاف التنبيه)
+//  لما يجهز الطلب، العميل يسحب إصبعه على خط التثقيب من اليمين لليسار
+//  أو من اليسار لليمين: الشق يمشي مع إصبعه، ولو تعدّى النص تنقطع
+//  التذكرة (الحافة تصير ممزقة، والجزء السفلي يتأرجح من آخر زاوية ويطيح)
+//  ويوقف التنبيه. لو ترك قبل النص، ترجع التذكرة مكانها.
 // =============================================================
 
 const Tear = (() => {
   const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const run = (el, frames, opts) => el.animate(frames, { fill: 'forwards', ...opts }).finished;
 
-  // نرجّع التذكرة لحالتها الأصلية (لو انقطعت قبل)
+  // نرجّع التذكرة سليمة
   function reset(root) {
     if (!root) return;
     root.getAnimations({ subtree: true }).forEach((a) => a.cancel());
     root.querySelectorAll('.torn').forEach((el) => el.classList.remove('torn'));
-    root.querySelectorAll('[data-tear-origin]').forEach((el) => {
+    root.querySelectorAll('[data-tear]').forEach((el) => {
+      el.style.transform = '';
       el.style.transformOrigin = '';
-      el.removeAttribute('data-tear-origin');
+      el.removeAttribute('data-tear');
     });
   }
 
-  const run = (el, frames, opts) => el.animate(frames, { fill: 'forwards', ...opts }).finished;
+  // panel: التذكرة — top/stub: الجزء العلوي والسفلي — gap: خط الشق — scissors: المقص (مكانه بالـ CSS)
+  // onTorn: يُنادى بعد ما تنقطع التذكرة
+  function attachSwipe({ panel, top, stub, gap, scissors, onTorn }) {
+    let enabled = false, busy = false, dragging = false;
+    let x0 = 0, width = 1, progress = 0, fromRight = true;
 
-  // top: الجزء العلوي (اختياري) — stub: الجزء اللي ينقطع — gap: خط الشق (اختياري)
-  // fromRight: القطع يبدأ من اليمين (الافتراضي: عشوائي)
-  // pivotY: ارتفاع نقطة التعليق داخل الجزء (للكاشير: خط التثقيب)
-  async function play({ top, stub, gap, fromRight = Math.random() < 0.5, pivotY = null }) {
-    const s = fromRight ? 1 : -1;
-    stub.style.transformOrigin = pivotY == null
-      ? (fromRight ? 'left top' : 'right top')
-      : `${fromRight ? '0px' : '100%'} ${pivotY}px`;
-    stub.setAttribute('data-tear-origin', '1');
-
-    if (reduceMotion()) { // بدون حركة: يختفي بهدوء
-      await run(stub, [{ opacity: 1 }, { opacity: 0 }], { duration: 250 });
-      return;
-    }
-
-    // 1) الشق يمشي على الخط، والجزء يميل شوي معه
-    const first = [run(stub, [{ transform: 'rotate(0deg)' }, { transform: `rotate(${2 * s}deg)` }], { duration: 700, easing: 'ease-in' })];
-    if (gap) {
+    // نرسم حالة الشق حسب نسبة السحب (0 إلى 1)
+    function draw(p, right) {
       gap.style.top = (stub.offsetTop - 2) + 'px';
-      gap.style.background = getComputedStyle(document.body).backgroundColor; // نفس لون الخلفية = فراغ
-      gap.style.transformOrigin = fromRight ? 'right center' : 'left center';
-      gap.setAttribute('data-tear-origin', '1');
-      first.push(run(gap, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 700, easing: 'cubic-bezier(.45,0,.55,1)' }));
+      gap.style.background = getComputedStyle(document.body).backgroundColor; // فراغ بلون الخلفية
+      gap.style.transformOrigin = right ? 'right center' : 'left center';
+      gap.style.transform = `scaleX(${p})`;
+      stub.style.transformOrigin = right ? 'left top' : 'right top';
+      stub.style.transform = `rotate(${(right ? 1 : -1) * 3 * p}deg)`;
+      gap.setAttribute('data-tear', '1');
+      stub.setAttribute('data-tear', '1');
     }
-    await Promise.all(first);
 
-    // 2) الحافة تصير ممزقة، والجزء يتأرجح من الزاوية الأخيرة
-    top?.classList.add('torn');
-    stub.classList.add('torn');
-    await run(stub, [
-      { transform: `rotate(${2 * s}deg)` },
-      { transform: `translate(${6 * s}px, 6px) rotate(${14 * s}deg)`, offset: 0.6 },
-      { transform: `translate(${4 * s}px, 4px) rotate(${9 * s}deg)` },
-    ], { duration: 380, easing: 'ease-out' });
+    // يكمّل القطع: الشق لآخر الخط، الحافة ممزقة، يتأرجح ويطيح
+    async function finish(right, from = 0) {
+      busy = true;
+      const s = right ? 1 : -1;
+      draw(from, right);
+      if (reduceMotion()) {
+        await run(stub, [{ opacity: 1 }, { opacity: 0 }], { duration: 200 });
+      } else {
+        await Promise.all([
+          run(gap, [{ transform: `scaleX(${from})` }, { transform: 'scaleX(1)' }], { duration: 120 + 600 * (1 - from), easing: 'cubic-bezier(.45,0,.55,1)' }),
+          run(stub, [{ transform: `rotate(${3 * s * from}deg)` }, { transform: `rotate(${3 * s}deg)` }], { duration: 120 + 600 * (1 - from), easing: 'ease-in' }),
+        ]);
+        top.classList.add('torn');
+        stub.classList.add('torn');
+        await run(stub, [
+          { transform: `rotate(${3 * s}deg)` },
+          { transform: `translate(${6 * s}px, 6px) rotate(${14 * s}deg)`, offset: 0.6 },
+          { transform: `translate(${4 * s}px, 4px) rotate(${9 * s}deg)` },
+        ], { duration: 380, easing: 'ease-out' });
+        await run(stub, [
+          { transform: `translate(${4 * s}px, 4px) rotate(${9 * s}deg)`, opacity: 1 },
+          { transform: `translate(${50 * s}px, 180%) rotate(${32 * s}deg)`, opacity: 0 },
+        ], { duration: 650, easing: 'cubic-bezier(.5,0,.9,.4)' });
+      }
+      busy = false;
+      onTorn?.();
+    }
 
-    // 3) يطيح لتحت ويختفي
-    await run(stub, [
-      { transform: `translate(${4 * s}px, 4px) rotate(${9 * s}deg)`, opacity: 1 },
-      { transform: `translate(${50 * s}px, 180%) rotate(${32 * s}deg)`, opacity: 0 },
-    ], { duration: 650, easing: 'cubic-bezier(.5,0,.9,.4)' });
-  }
+    // ترك قبل النص: ترجع مكانها
+    async function snapBack() {
+      busy = true;
+      const p = progress;
+      await Promise.all([
+        run(gap, [{ transform: `scaleX(${p})` }, { transform: 'scaleX(0)' }], { duration: 220, easing: 'ease-out' }),
+        run(stub, [{ transform: stub.style.transform || 'none' }, { transform: 'rotate(0deg)' }], { duration: 220, easing: 'ease-out' }),
+      ]);
+      reset(panel);
+      busy = false;
+    }
 
-  // للكاشير: بطاقة كاملة تنقطع عند خط التثقيب (ننسخها نسختين: فوق وتحت الخط)
-  async function tearCard(card) {
-    const perf = card.querySelector('.perf');
-    if (!perf) return;
-    const r = card.getBoundingClientRect();
-    if (!r.width) return;
-    const perfY = perf.getBoundingClientRect().top - r.top;
-    const clone = (clip) => {
-      const c = card.cloneNode(true);
-      Object.assign(c.style, {
-        position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px',
-        margin: '0', zIndex: '40', pointerEvents: 'none', clipPath: clip,
-      });
-      document.body.append(c);
-      return c;
+    panel.addEventListener('pointerdown', (e) => {
+      if (!enabled || busy || e.target.closest('button')) return;
+      dragging = true;
+      x0 = e.clientX;
+      width = panel.clientWidth || 1;
+      progress = 0;
+      try { panel.setPointerCapture(e.pointerId); } catch {}
+    });
+    panel.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - x0;
+      if (Math.abs(dx) < 6) return;
+      fromRight = dx < 0;                 // يسحب لليسار = بدأ من اليمين
+      progress = Math.min(1, Math.abs(dx) / (width * 0.8));
+      draw(progress, fromRight);
+    });
+    const release = () => {
+      if (!dragging) return;
+      dragging = false;
+      if (progress >= 0.5) finish(fromRight, progress);
+      else if (progress > 0) snapBack();
     };
-    const topPart = clone(`inset(0 0 ${r.height - perfY}px 0)`);
-    const stubPart = clone(`inset(${perfY}px 0 0 0)`);
-    // الجزء السفلي يتأرجح من زاوية خط التثقيب (مو من أعلى البطاقة)
-    const fromRight = Math.random() < 0.5;
-    try {
-      await play({ stub: stubPart, fromRight, pivotY: perfY });
-    } finally {
-      stubPart.remove();
-    }
-    await run(topPart, [{ opacity: 1 }, { opacity: 0, transform: 'scale(.96)' }], { duration: reduceMotion() ? 150 : 300 });
-    topPart.remove();
+    panel.addEventListener('pointerup', release);
+    panel.addEventListener('pointercancel', release);
+
+    return {
+      enable() {
+        enabled = true;
+        panel.classList.add('swipeable');
+      },
+      disable() {
+        enabled = false;
+        dragging = false;
+        panel.classList.remove('swipeable');
+      },
+      // زر "أو اضغط هنا": نفس القطع بدون سحب (من جهة عشوائية)
+      tearNow() {
+        if (busy) return;
+        finish(Math.random() < 0.5, 0);
+      },
+      isBusy: () => busy,
+    };
   }
 
-  return { play, reset, tearCard };
+  return { attachSwipe, reset };
 })();

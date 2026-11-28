@@ -53,11 +53,6 @@ socket.on('disconnect', () => {
 // السيرفر يرسل الحالة الكاملة كل ما تغيّر شي
 socket.on('state', (state) => {
   clockOffset = state.serverNow - Date.now();
-  // الطلبات اللي انقفلت (كانت موجودة واختفت): بطاقتها تنقطع قبل ما نعيد الرسم
-  const stillActive = new Set(state.orders.map((o) => o.id));
-  for (const card of ordersGrid.querySelectorAll('.order-card')) {
-    if (!stillActive.has(card.dataset.id)) Tear.tearCard(card).catch(() => {});
-  }
   orders = state.orders;
   if (document.activeElement !== maxInput) maxInput.value = state.maxNumber;
   $('gamesToggle').checked = !!state.gamesEnabled;

@@ -60,10 +60,14 @@
           <div id="orderTimer" class="panel-timer"></div>
           <!-- ألعاب الانتظار: يظهر بس والطلب مو جاهز -->
           <button id="playBtn" class="btn btn-play hidden" data-i18n="playWhileWaiting">🎮 العب وأنت تنتظر</button>
-          <!-- يظهر بس والتنبيه شغال — يوقف الصوت والاهتزاز في هذا الجوال فقط -->
-          <button id="stopAlarmBtn" class="btn ready-ok hidden" data-i18n="readyOk">تمام، جاي ✅</button>
+          <!-- بديل السحب (للي ما يقدر يسحب): يقطع التذكرة ويوقف التنبيه في هذا الجوال فقط -->
+          <button id="stopAlarmBtn" class="link-btn tear-btn hidden" data-i18n="swipeOr">أو اضغط هنا</button>
         </div>
         <span class="tt-tear" aria-hidden="true"></span>
+        <!-- مقص يتحرك على خط التثقيب: يوضح للعميل إنه يسحب -->
+        <span class="tt-scissors" aria-hidden="true">✂️</span>
+        <!-- يظهر مكان الجزء المقطوع -->
+        <div class="tt-after" data-i18n="tornNote">✅ تفضّل استلم طلبك من الكاشير</div>
       </div>
 
       <p id="orderHint" class="keep-open" data-i18n="keepOpen">📱 خلّ الصفحة مفتوحة عشان يوصلك التنبيه</p>

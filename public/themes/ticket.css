@@ -380,3 +380,38 @@ body.alerting .ready-modal { animation: ticket-modal-flash 1s steps(1, end) infi
 body.alerting .ready-box { box-shadow: 0 0 0 4px var(--ink), 0 20px 60px rgba(0, 0, 0, .4); }
 .customer .keep-open.push-on { color: #6fe39d; }
 .customer.is-ready .keep-open.push-on { color: #1f5f36; }
+
+/* =============================================================
+   قطع التذكرة بالسحب (لإيقاف التنبيه)
+   ============================================================= */
+/* التذكرة ما تنبض وقت الوميض، عشان السحب يكون ثابت تحت الإصبع */
+body.alerting .order-panel.tt { animation: none; }
+
+/* مقص يتحرك على خط التثقيب يمين ويسار: يوضّح إن العميل يسحب */
+.order-panel.tt.swipeable .tt-scissors {
+  display: block; position: absolute; z-index: 3; left: 6px;
+  font-size: 22px; line-height: 1; pointer-events: none;
+  animation: snip-slide 1.8s ease-in-out infinite alternate;
+}
+@keyframes snip-slide { to { left: calc(100% - 30px); } }
+@media (prefers-reduced-motion: reduce) { .order-panel.tt.swipeable .tt-scissors { animation: none; left: calc(50% - 11px); } }
+
+/* زر "أو اضغط هنا" صغير تحت جملة السحب */
+.tt-stub .tear-btn { margin: 2px auto 0; color: #b8a64d; font-size: .9rem; }
+
+/* بعد القطع: يبقى الرقم، ومكان الجزء المقطوع جملة "تفضّل استلم طلبك" */
+.order-panel.tt.is-torn .tt-stub { visibility: hidden; }
+.order-panel.tt.is-torn .tt-after {
+  display: grid; place-items: center; position: absolute; left: 0; right: 0; bottom: 0;
+  height: 30%; padding: 0 16px; text-align: center;
+  font-family: var(--font-display); font-weight: 900; font-size: 1.4rem; color: var(--ink);
+  animation: after-in .4s ease-out .2s both;
+}
+@keyframes after-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* الجزء السفلي بارتفاع ثابت: خط التثقيب ما يتحرك مهما تغيّر النص (ينتظر/جاهز/بعد القطع) */
+.order-panel.tt .tt-stub { flex: none; height: 32%; min-height: 170px; justify-content: center; }
+.order-panel.tt.is-torn .tt-after { height: 32%; min-height: 170px; }
+.order-panel.tt.is-torn .tt-tear { display: none; }
+/* المقص دائماً على خط التثقيب: نفس ارتفاع الجزء السفلي من تحت (ناقص نص حجم المقص) */
+.order-panel.tt.swipeable .tt-scissors { top: auto; bottom: calc(max(32%, 170px) - 12px); }

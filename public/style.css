@@ -813,3 +813,7 @@ body.alerting .ready-modal { animation: ready-flash 1s steps(1, end) infinite; }
 /* الألعاب تختفي بهدوء لما يجهز الطلب */
 .games-overlay { transition: opacity .5s ease; }
 .games-overlay.fading { opacity: 0; pointer-events: none; }
+
+/* قطع التذكرة بالسحب */
+.tt-scissors, .tt-after { display: none; }
+.order-panel.tt.swipeable { touch-action: none; cursor: grab; }

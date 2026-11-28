@@ -231,21 +231,20 @@ function applyOrder(order, serverNow) {
     store.del('stopped');
     Alarm.releaseScreen();
     syncAlarm();
-    // الكاشير سلّم الطلب: التذكرة تنقطع قدّام العميل، وبعدها "شكراً"
-    const onTicket = !views.order.classList.contains('hidden');
-    if (onTicket && !tearing) {
-      tearing = true;
-      Tear.play({ top: orderPanel.querySelector('.tt-top'), stub: orderPanel.querySelector('.tt-stub'), gap: orderPanel.querySelector('.tt-tear') })
-        .catch(() => {})
-        .then(() => { tearing = false; if (currentOrder && currentOrder.status === 'done') showView('done'); });
-    } else if (!tearing) {
-      showView('done');
-    }
+    showView('done');
     return;
   }
 
-  if (!tearing) Tear.reset(orderPanel); // تذكرة جديدة سليمة
   const isReady = order.status === 'ready';
+  // التذكرة مقطوعة؟ (العميل سحب وأوقف التنبيه) — تبقى مقطوعة حتى بعد تحديث الصفحة
+  const torn = isReady && store.get('stopped') === order.id;
+  if (!torn && !swipe.isBusy()) {
+    Tear.reset(orderPanel);
+    orderPanel.classList.remove('is-torn');
+  } else if (torn && !swipe.isBusy()) {
+    orderPanel.classList.add('is-torn');
+    orderPanel.querySelector('.tt-top').classList.add('torn');
+  }
   orderNumber.textContent = order.number;
   orderNumber.classList.toggle('one', order.number < 10); // رقم من خانة وحدة = أكبر
   orderPanel.classList.toggle('is-ready', isReady);
@@ -254,7 +253,6 @@ function applyOrder(order, serverNow) {
   syncAlarm();
   renderStatus();
 }
-let tearing = false;
 
 // نص التذكرة: ينتظر / جاهز والتنبيه شغال / جاهز بعد "تمام، جاي"
 function renderStatus() {
@@ -262,7 +260,7 @@ function renderStatus() {
   const isReady = currentOrder.status === 'ready';
   if (isReady && Alarm.isRinging()) {
     orderStatusText.textContent = '🎉 ' + t('readyTitle');
-    orderTimer.textContent = t('readyBody');
+    orderTimer.textContent = t('swipeToStop');
   } else {
     orderStatusText.textContent = t(isReady ? 'isReady' : 'notReady');
     updateTimer();
@@ -311,6 +309,7 @@ function syncAlarm() {
     Games.freeze();
     Games.closeSoft();
     stopAlarmBtn.classList.remove('hidden');
+    swipe.enable();
     let on = false;
     titleTimer = setInterval(() => {   // عنوان التبويب يومض (يفيد لو الصفحة في تبويب ثاني)
       document.title = (on = !on) ? t('titleReady') : t('appName');
@@ -319,6 +318,7 @@ function syncAlarm() {
     Alarm.start({ onEscalate: () => document.body.classList.add('alerting') });
   } else if (!shouldRing) {
     Alarm.stop();
+    swipe.disable();
     document.body.classList.remove('alerting');
     stopAlarmBtn.classList.add('hidden');
     clearInterval(titleTimer);
@@ -328,12 +328,22 @@ function syncAlarm() {
 }
 
 // "إيقاف التنبيه" — في هذا الجوال فقط، والطلب يبقى مفتوح
-function stopAlarm() {
-  if (!currentOrder) return;
-  store.set('stopped', currentOrder.id);
-  syncAlarm();
-}
-stopAlarmBtn.addEventListener('click', stopAlarm);
+// العميل يسحب على خط التثقيب ← التذكرة تنقطع ← التنبيه يوقف (في هذا الجوال فقط، والطلب يبقى مفتوح)
+const swipe = Tear.attachSwipe({
+  panel: orderPanel,
+  top: orderPanel.querySelector('.tt-top'),
+  stub: orderPanel.querySelector('.tt-stub'),
+  gap: orderPanel.querySelector('.tt-tear'),
+  scissors: orderPanel.querySelector('.tt-scissors'),
+  onTorn: () => {
+    if (!currentOrder) return;
+    store.set('stopped', currentOrder.id);
+    orderPanel.classList.add('is-torn');
+    syncAlarm();
+  },
+});
+// "أو اضغط هنا": نفس القطع بدون سحب
+stopAlarmBtn.addEventListener('click', () => swipe.tearNow());
 
 // بعد تحديث الصفحة: أي لمسة على الشاشة تفتح الصوت (المتصفح يحتاج لمسة من العميل)
 document.addEventListener('pointerdown', () => {
